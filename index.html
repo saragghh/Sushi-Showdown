@@ -51,7 +51,6 @@
   // ==================== CONFIGURATION ====================
   const CONFIG = {
     requiredIngredients: 6,
-    wrongItemPenalty: 2,
     aiShopDuration: 32,
     aiAssemblyDuration: 38,
     aiCutDuration: 48,
@@ -124,7 +123,6 @@
       pausedAt = performance.now();
       keys={};
       stopMoveSound();
-      sounds.music.pause();
       return;
     }
 
@@ -138,7 +136,7 @@
     paused = false;
     pausedAt = 0;
     lastTime = performance.now();
-    if(gameState!=="ending")playSound(sounds.music);
+    if(musicStarted)startMusic();
   }
 
   function resetGame() {
@@ -149,9 +147,6 @@
     stageStart = 0;
     transitionUntil = 0;
     stageCompleteMessage = "";
-    musicStarted = false;
-    sounds.music.pause();
-    sounds.music.currentTime = 0;
     stopMoveSound();
     keys = {};
     enterPressed = false;
@@ -184,9 +179,8 @@
   }
 
   function startMusic() {
-    if (musicStarted) return;
     musicStarted = true;
-    playSound(sounds.music);
+    if (!paused && sounds.music.paused) playSound(sounds.music);
   }
 
   function stopMoveSound() {
@@ -297,7 +291,7 @@
     if(gameState==="shop"){
       if(shop.complete)return;
       shop.complete=true;
-      stats.shopTime=elapsedSince(stageStart)+shop.penaltySeconds;
+      stats.shopTime=elapsedSince(stageStart);
       recordStageResult("Shopping",`${shop.collected.length}/6`,"6/6","ai");
       stageCompleteMessage="AI Chef Wins This Stage";
       transitionUntil=performance.now()+1300;
@@ -305,7 +299,7 @@
       if(assembly.complete)return;
       assembly.complete=true;
       stats.assemblyAccuracy=stats.assemblyAttempts?stats.assemblyCorrect/stats.assemblyAttempts*100:0;
-      recordStageResult("Assembly",`${stats.assemblyCorrect}/6 correct`,"6/6 correct","ai");
+      recordStageResult("Assembly",`${assembly.step}/6 progress (${stats.assemblyAccuracy.toFixed(0)}%)`,"6/6 progress","ai");
       stageCompleteMessage="AI Chef Wins This Stage";
       transitionUntil=performance.now()+1300;
     }else if(gameState==="cutting"){
@@ -323,7 +317,6 @@
       stageCompleteMessage="AI Chef Wins This Stage";
       transitionUntil=performance.now()+1500;
       stopMoveSound();
-      sounds.music.pause();
     }
   }
 
@@ -351,7 +344,6 @@
     gameState="shop"; clearStageInputs(); stageStart=performance.now(); transitionUntil=0;
     shop={
       collected:[],
-      penaltySeconds:0,
       wrongFlash:0,
       positiveFlash:[],
       cartBump:0,
@@ -365,7 +357,7 @@
     assembly={
       roll:0, step:0, feedback:"", feedbackKind:"", feedbackUntil:0,
       question:null, choices:[], selected:-1, canAnswer:true,
-      aiBase:0, complete:false
+      aiBase:0, complete:false, questionsAnswered:0
     };
     nextAssemblyQuestion();
   }
@@ -405,7 +397,7 @@
   function finishShopping() {
     if (shop.complete) return;
     shop.complete=true;
-    stats.shopTime=elapsedSince(stageStart)+shop.penaltySeconds;
+    stats.shopTime=elapsedSince(stageStart);
     recordStageResult(
       "Shopping",`${stats.shopTime.toFixed(1)} s`,`${CONFIG.aiShopDuration} s`,
       stats.shopTime<CONFIG.aiShopDuration?"player":stats.shopTime===CONFIG.aiShopDuration?"tie":"ai"
@@ -418,10 +410,8 @@
     if(assembly.complete)return;
     assembly.complete=true;
     stats.assemblyAccuracy=stats.assemblyAttempts?stats.assemblyCorrect/stats.assemblyAttempts*100:0;
-    const result=stats.assemblyAccuracy===100
-      ? assembly.completedTime<CONFIG.aiAssemblyDuration?"player":"tie"
-      : "ai";
-    recordStageResult("Assembly",`${stats.assemblyCorrect}/6 (${stats.assemblyAccuracy.toFixed(0)}%)`,"6/6 (100%)",result);
+    const result=assembly.completedTime<CONFIG.aiAssemblyDuration?"player":"tie";
+    recordStageResult("Assembly",`${assembly.step}/6 progress (${stats.assemblyAccuracy.toFixed(0)}%)`,"6/6 progress",result);
     stageCompleteMessage="Assembly Complete!";
     transitionUntil=performance.now()+1300;
   }
@@ -454,7 +444,6 @@
   function toEnding() {
     gameState="ending"; clearStageInputs();
     stopMoveSound();
-    sounds.music.pause();
   }
 
   // ==================== MAIN MENU ====================
@@ -520,7 +509,7 @@
     progressBar(485,135,300,"AI Chef",shopElapsedAI(),"#b9a0d3","◆");
     progressBar(805,135,300,"You",shop.collected.length/requiredNames.length*100,"#f2a8bd","●");
 
-    const seconds=Math.max(0,elapsedSince(stageStart)+shop.penaltySeconds);
+    const seconds=Math.max(0,elapsedSince(stageStart));
     roundedRect(35,28,210,80,18,"rgba(56,37,54,.92)","#f2a8bd",2);
     text("TIME",55,52,14,"left","middle","#d8d3df");
     text(seconds.toFixed(1)+" s",55,88,34,"left","middle","#fff");
@@ -566,7 +555,7 @@
 
     if(shop.wrongFlash>0){
       roundedRect(470,535,340,55,18,"rgba(120,40,70,.94)","#ffb0bd",2);
-      text("WRONG ITEM!  +2 seconds",-0+640,562,23,"center","middle","#fff");
+      text("WRONG ITEM!  -1 progress",640,562,23,"center","middle","#fff");
       shop.wrongFlash--;
     }
     for(let i=shop.positiveFlash.length-1;i>=0;i--){
@@ -582,7 +571,7 @@
 
   function shopElapsedAI() {
     if(!stageStart) return 0;
-    return (elapsedSince(stageStart)+shop.penaltySeconds)/CONFIG.aiShopDuration*100;
+    return elapsedSince(stageStart)/CONFIG.aiShopDuration*100;
   }
 
   function updateShopping(dt) {
@@ -593,29 +582,34 @@
       }
       return;
     }
-    if(elapsedSince(stageStart)+shop.penaltySeconds>=CONFIG.aiShopDuration){
+    if(elapsedSince(stageStart)>=CONFIG.aiShopDuration){
       finishStageForAI();
     }
   }
 
   function handleShopClick(mx,my) {
     if(!shop.items||shop.complete)return;
-    if(elapsedSince(stageStart)+shop.penaltySeconds>=CONFIG.aiShopDuration){
+    if(elapsedSince(stageStart)>=CONFIG.aiShopDuration){
       finishStageForAI();
       return;
     }
     for(const item of shop.items){
       if(item.collected)continue;
       if(mx>item.x-48&&mx<item.x+48&&my>item.y-48&&my<item.y+48){
-        playSound(sounds.click);
         if(item.required){
+          playSound(sounds.click);
           item.collected=true;
           if(!shop.collected.includes(item.name))shop.collected.push(item.name);
           shop.positiveFlash.push({x:item.x,y:item.y,life:30});
           shop.cartBump=12;
           if(shop.collected.length===requiredNames.length)finishShopping();
         }else{
-          shop.penaltySeconds+=CONFIG.wrongItemPenalty;
+          playSound(sounds.click);
+          const removed=shop.collected.pop();
+          if(removed){
+            const restored=shop.items.find(candidate=>candidate.name===removed);
+            if(restored)restored.collected=false;
+          }
           shop.wrongFlash=70;
         }
         break;
@@ -664,18 +658,21 @@
     assembly.canAnswer=false;
     const correctChoice=Number(assembly.choices[choiceIndex])===getAssemblyAnswer();
     stats.assemblyAttempts++;
+    assembly.questionsAnswered++;
     if(correctChoice){
       stats.assemblyCorrect++;
-      assembly.feedback="Correct!";
-      assembly.feedbackKind="correct";
+      assembly.step++;
+      if(assembly.step===CONFIG.ingredientsPerRoll){
+        assembly.feedback="";
+        assembly.feedbackKind="";
+        assembly.completedTime=elapsedSince(stageStart);
+      }else{
+        assembly.feedback="Correct!";
+        assembly.feedbackKind="correct";
+      }
     }else{
       assembly.feedback="Incorrect!";
       assembly.feedbackKind="incorrect";
-    }
-    assembly.step++;
-    if(assembly.step===CONFIG.ingredientsPerRoll){
-      assembly.feedback="Roll Complete!";
-      assembly.completedTime=elapsedSince(stageStart);
     }
     assembly.feedbackUntil=performance.now()+850;
   }
@@ -699,7 +696,7 @@
 
     text("Stage 2/4",640,35,17,"center","middle","#e7b5ca");
     text("Assemble the Sushi Roll",640,75,47,"center","middle","#fff","AMORIA");
-    text("Answer six harder math questions to build one roll.",640,112,20,"center","middle","#d8d3df");
+    text("Get six correct answers to build the roll. Wrong answers do not add progress.",640,112,20,"center","middle","#d8d3df");
     progressBar(485,145,300,"AI Chef",aiProgress(stageStart,CONFIG.aiAssemblyDuration),"#b9a0d3","◆");
     progressBar(805,145,300,"You",assemblyHumanProgress(),"#f2a8bd","●");
 
@@ -748,7 +745,7 @@
     ctx.strokeStyle="rgba(80,42,48,.35)";
     for(let x=325;x<1035;x+=42){ctx.beginPath();ctx.moveTo(x,500);ctx.lineTo(x,650);ctx.stroke();}
     drawAssemblyRoll(680,575);
-    text(`Question ${Math.min(assembly.step+1,CONFIG.ingredientsPerRoll)}/${CONFIG.ingredientsPerRoll}`,1060,665,18,"right","middle","#fff");
+    text(`Question ${assembly.questionsAnswered+1}`,1060,665,18,"right","middle","#fff");
 
     if(stageCompleteMessage&&gameState==="assembly"){
       roundedRect(430,300,420,100,24,"rgba(56,37,54,.96)","#f2a8bd",3);
@@ -1185,6 +1182,8 @@
     mouse.down=false;
     stopMoveSound();
   });
+  window.addEventListener("pointerdown",startMusic,{once:true});
+  window.addEventListener("keydown",startMusic,{once:true});
 
   const imageSources={
     "stage1-bg":"./assets/images/stage1-bg.png",
@@ -1229,6 +1228,7 @@
   }
 
   // Initialize
+  startMusic();
   requestAnimationFrame(frame);
   </script>
 </body>
