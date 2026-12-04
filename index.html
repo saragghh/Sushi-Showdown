@@ -68,6 +68,8 @@
   const ctx = canvas.getContext("2d");
   const W = 1280, H = 720;
   let gameState = "menu";
+  let briefingStage = "";
+  let briefingResult = "";
   let paused = false;
   let pausedAt = 0;
   let lastTime = performance.now();
@@ -141,6 +143,8 @@
 
   function resetGame() {
     gameState = "menu";
+    briefingStage = "";
+    briefingResult = "";
     paused = false;
     pausedAt = 0;
     sessionStart = 0;
@@ -190,7 +194,15 @@
 
   function text(str,x,y,size=24,align="left",baseline="alphabetic",color="#fff",font="CreatoDisplay") {
     ctx.save();
-    ctx.fillStyle=color; ctx.font=`${size}px ${font}`; ctx.textAlign=align; ctx.textBaseline=baseline;
+    const displayFont=font==="AMORIA";
+    const resolvedSize=displayFont?size:clamp(size,16,26);
+    ctx.font=`${resolvedSize}px ${displayFont?"AMORIA":"CreatoDisplay"}`;
+    ctx.textAlign=align; ctx.textBaseline=baseline;
+    ctx.lineJoin="round";
+    ctx.lineWidth=displayFont?3.5:2.5;
+    ctx.strokeStyle="rgba(22,14,23,.94)";
+    ctx.strokeText(str,x,y);
+    ctx.fillStyle="#fff";
     ctx.fillText(str,x,y);
     ctx.restore();
   }
@@ -293,28 +305,28 @@
       shop.complete=true;
       stats.shopTime=elapsedSince(stageStart);
       recordStageResult("Shopping",`${shop.collected.length}/6`,"6/6","ai");
-      stageCompleteMessage="AI Chef Wins This Stage";
+      stageCompleteMessage="AI Chef won this stage.";
       transitionUntil=performance.now()+1300;
     }else if(gameState==="assembly"){
       if(assembly.complete)return;
       assembly.complete=true;
       stats.assemblyAccuracy=stats.assemblyAttempts?stats.assemblyCorrect/stats.assemblyAttempts*100:0;
       recordStageResult("Assembly",`${assembly.step}/6 progress (${stats.assemblyAccuracy.toFixed(0)}%)`,"6/6 progress","ai");
-      stageCompleteMessage="AI Chef Wins This Stage";
+      stageCompleteMessage="AI Chef won this stage.";
       transitionUntil=performance.now()+1300;
     }else if(gameState==="cutting"){
       if(cutting.complete)return;
       cutting.complete=true;
       stats.cuttingAccuracy=stats.cuttingAttempts?stats.cuttingCorrect/stats.cuttingAttempts*100:0;
       recordStageResult("Cutting",`${stats.cuttingScore}/12`,"12/12","ai");
-      stageCompleteMessage="AI Chef Wins This Stage";
+      stageCompleteMessage="AI Chef won this stage.";
       transitionUntil=performance.now()+1300;
     }else if(gameState==="serving"){
       if(serving.complete)return;
       serving.complete=true;
       stats.servingTime=elapsedSince(stageStart);
       recordStageResult("Serving",`${serving.served}/3`,`3/3 in ${CONFIG.aiServeDuration} s`,"ai");
-      stageCompleteMessage="AI Chef Wins This Stage";
+      stageCompleteMessage="AI Chef won this stage.";
       transitionUntil=performance.now()+1500;
       stopMoveSound();
     }
@@ -333,17 +345,87 @@
     resetGame();
     startMusic();
     sessionStart=performance.now();
-    startShopping();
+    showStageBriefing("shop");
   }
 
   function clearStageInputs() {
     keys={}; mouse.down=false; enterPressed=false;
   }
 
+  const stageBriefings={
+    shop:{
+      number:"STAGE 1 / 4",
+      title:"Shop for Ingredients",
+      instructions:["Find and collect all six sushi ingredients from the shelves.","Wrong-item clicks lower your progress, but keep ingredients already collected.","Collect every required ingredient before the AI chef's timer runs out."],
+      controls:"Click or tap an ingredient to collect it."
+    },
+    assembly:{
+      number:"STAGE 2 / 4",
+      title:"Assemble the Sushi Roll",
+      instructions:["Answer math questions to add ingredients to one sushi roll.","Only correct answers advance your progress; wrong answers do not count.","Keep answering until you finish the roll or the AI chef wins the stage."],
+      controls:"Click or tap the correct answer. You may try as many questions as needed."
+    },
+    cutting:{
+      number:"STAGE 3 / 4",
+      title:"Slice the Sushi Roll",
+      instructions:["Watch the guide lines move toward the knife.","A perfect cut adds 3 progress; a good cut adds 1; a terrible cut removes 1.","Reach 12 progress before the AI chef to win this stage."],
+      controls:"Press SPACE when a guide line is near the knife."
+    },
+    serving:{
+      number:"STAGE 4 / 4",
+      title:"Serve the Sushi",
+      instructions:["Deliver sushi to all three highlighted customers.","Tables and the counter block your path. Avoid the moving restaurant staff.","Bumping into someone drops the sushi and restarts this stage."],
+      controls:"Move with WASD or the arrow keys. Press ENTER near a customer to serve."
+    }
+  };
+
+  function showStageBriefing(stage,result=""){
+    briefingStage=stage;
+    briefingResult=result;
+    stageCompleteMessage="";
+    gameState="briefing";
+    clearStageInputs();
+  }
+
+  function startBriefedStage(){
+    const stage=briefingStage;
+    briefingStage="";
+    briefingResult="";
+    if(stage==="shop")startShopping();
+    else if(stage==="assembly")startAssembly();
+    else if(stage==="cutting")startCutting();
+    else if(stage==="serving")startServing();
+  }
+
+  function drawStageBriefing(){
+    const info=stageBriefings[briefingStage];
+    if(!info)return;
+    const backgroundName=briefingStage==="shop"?"stage1-bg":briefingStage==="assembly"?"stage2-bg":briefingStage==="cutting"?"stage3-bg":"stage4-bg";
+    drawSceneBackground(backgroundName,"rgba(17,11,20,.62)");
+    roundedRect(190,80,900,555,24,"rgba(28,18,30,.94)","rgba(231,181,202,.88)",3);
+    text(info.number,640,127,18,"center","middle","#fff","AMORIA");
+    text(info.title,640,184,39,"center","middle","#fff","AMORIA");
+    if(briefingResult){
+      roundedRect(315,219,650,44,12,"rgba(73,48,70,.94)","rgba(216,211,223,.5)",1);
+      text(briefingResult,640,241,18,"center","middle","#fff");
+    }
+    let y=310;
+    for(const instruction of info.instructions){
+      ctx.beginPath();ctx.arc(275,y-3,6,0,Math.PI*2);ctx.fillStyle="#f2a8bd";ctx.fill();
+      text(instruction,305,y,19,"left","middle","#fff");
+      y+=58;
+    }
+    roundedRect(265,505,750,54,13,"rgba(74,49,71,.94)","rgba(216,211,223,.52)",1);
+    text(info.controls,640,532,18,"center","middle","#fff");
+    roundedRect(455,575,370,52,15,"#df8faa","#ffdce7",2);
+    text("READY — BEGIN STAGE",640,601,21,"center","middle","#fff","AMORIA");
+  }
+
   function startShopping() {
     gameState="shop"; clearStageInputs(); stageStart=performance.now(); transitionUntil=0;
     shop={
       collected:[],
+      playerProgress:0,
       wrongFlash:0,
       positiveFlash:[],
       cartBump:0,
@@ -467,8 +549,8 @@
   function initShopItems() {
     const names=[...requiredNames,"Tomato","Cheese","Strawberry","Bread"];
     const positions=shuffle([
-      [330,210],[510,210],[690,210],[870,210],[1050,210],[330,380],
-      [510,380],[690,380],[870,380],[1050,380]
+      [320,230],[500,230],[680,230],[860,230],[1000,230],[320,400],
+      [500,400],[680,400],[860,400],[1000,400]
     ]);
     shop.items=shuffle(names).map((name,i)=>({
       name, x:positions[i][0], y:positions[i][1], collected:false,
@@ -507,7 +589,7 @@
     text("Collect the six sushi ingredients before the AI chef!",640,105,20,"center","middle","#d8d3df");
 
     progressBar(485,135,300,"AI Chef",shopElapsedAI(),"#b9a0d3","◆");
-    progressBar(805,135,300,"You",shop.collected.length/requiredNames.length*100,"#f2a8bd","●");
+    progressBar(805,135,300,"You",shop.playerProgress/requiredNames.length*100,"#f2a8bd","●");
 
     const seconds=Math.max(0,elapsedSince(stageStart));
     roundedRect(35,28,210,80,18,"rgba(56,37,54,.92)","#f2a8bd",2);
@@ -519,7 +601,7 @@
     ctx.fillStyle="rgba(242,168,189,.12)";
     ctx.fillRect(250,250,820,8); ctx.fillRect(250,420,820,8);
     for(const item of shop.items){
-      const hover=mouse.x>item.x-48&&mouse.x<item.x+48&&mouse.y>item.y-48&&mouse.y<item.y+48;
+      const hover=mouse.x>=item.x-48&&mouse.x<=item.x+48&&mouse.y>=item.y-48&&mouse.y<=item.y+48;
       if(!item.collected){
         roundedRect(item.x-48,item.y-48,96,96,12,hover?"rgba(242,168,189,.30)":"rgba(216,211,223,.10)",hover?"#f2a8bd":"rgba(216,211,223,.45)",2);
         drawIngredientIcon(item,item.x,item.y-5);
@@ -577,8 +659,7 @@
   function updateShopping(dt) {
     if(shop.complete){
       if(performance.now()>transitionUntil) {
-        stageCompleteMessage="";
-        startAssembly();
+        showStageBriefing("assembly",stageCompleteMessage);
       }
       return;
     }
@@ -595,21 +676,18 @@
     }
     for(const item of shop.items){
       if(item.collected)continue;
-      if(mx>item.x-48&&mx<item.x+48&&my>item.y-48&&my<item.y+48){
+      if(mx>=item.x-48&&mx<=item.x+48&&my>=item.y-48&&my<=item.y+48){
         if(item.required){
           playSound(sounds.click);
           item.collected=true;
           if(!shop.collected.includes(item.name))shop.collected.push(item.name);
+          shop.playerProgress=clamp(shop.playerProgress+1,0,requiredNames.length);
           shop.positiveFlash.push({x:item.x,y:item.y,life:30});
           shop.cartBump=12;
           if(shop.collected.length===requiredNames.length)finishShopping();
         }else{
           playSound(sounds.click);
-          const removed=shop.collected.pop();
-          if(removed){
-            const restored=shop.items.find(candidate=>candidate.name===removed);
-            if(restored)restored.collected=false;
-          }
+          shop.playerProgress=clamp(shop.playerProgress-1,0,requiredNames.length);
           shop.wrongFlash=70;
         }
         break;
@@ -745,8 +823,6 @@
     ctx.strokeStyle="rgba(80,42,48,.35)";
     for(let x=325;x<1035;x+=42){ctx.beginPath();ctx.moveTo(x,500);ctx.lineTo(x,650);ctx.stroke();}
     drawAssemblyRoll(680,575);
-    text(`Question ${assembly.questionsAnswered+1}`,1060,665,18,"right","middle","#fff");
-
     if(stageCompleteMessage&&gameState==="assembly"){
       roundedRect(430,300,420,100,24,"rgba(56,37,54,.96)","#f2a8bd",3);
       text(stageCompleteMessage,640,350,34,"center","middle","#fff","AMORIA");
@@ -776,8 +852,7 @@
   function updateAssembly(dt) {
     if(assembly.complete){
       if(performance.now()>transitionUntil){
-        stageCompleteMessage="";
-        startCutting();
+        showStageBriefing("cutting",stageCompleteMessage);
       }
     }else if(assembly.step>=CONFIG.ingredientsPerRoll){
       if(!transitionUntil)finishAssembly();
@@ -861,8 +936,7 @@
   function updateCutting(dt) {
     if(cutting.complete){
       if(performance.now()>transitionUntil){
-        stageCompleteMessage="";
-        startServing();
+        showStageBriefing("serving",stageCompleteMessage);
       }
       return;
     }
@@ -900,7 +974,6 @@
     if(!available.length)return;
     available.sort((a,b)=>Math.abs(a.x-640)-Math.abs(b.x-640));
     const target=available[0],distance=Math.abs(target.x-640);
-    target.used=true;
     stats.cuttingAttempts++;
     stats.cuttingResolved++;
     if(distance<=CONFIG.perfectCutTolerance){
@@ -914,7 +987,9 @@
     }else{
       stats.cuttingScore=clamp(stats.cuttingScore-1,0,12);
       setCutFeedback("Terrible. -1","bad");
+      if(target.x<640)target.used=true;
     }
+    if(distance<=CONFIG.cuttingTolerance)target.used=true;
     if(stats.cuttingScore>=12)cutting.completedTime=elapsedSince(stageStart);
   }
 
@@ -1085,34 +1160,36 @@
     drawSceneBackground("stage3-bg","rgba(20,13,22,.55)");
     const winner=stats.aiPoints>stats.playerPoints
       ?"ai":stats.playerPoints>stats.aiPoints?"player":"tie";
-    const headline=winner==="ai"?"AI CHEF WINS":winner==="player"?"YOU BEAT THE AI CHEF!":"IT'S A TIE!";
-    text("ROUND COMPLETE",640,58,18,"center","middle","#d8d3df");
-    text(headline,640,118,54,"center","middle",winner==="ai"?"#d7c1ed":"#f2a8bd","AMORIA");
-    text(winner==="ai"?"The AI chef beat you this round.":winner==="player"?"Your score was higher this round.":"Stage-by-stage score comparison",640,158,20,"center","middle","#fff");
+    const headline=winner==="ai"?"You were fired.":winner==="player"?"The AI chef was fired.":"No one was fired — it's a tie.";
+    text(headline,640,111,46,"center","middle","#fff","AMORIA");
 
-    roundedRect(190,205,900,360,22,"rgba(35,23,37,.9)","#e7b5ca",2);
-    text("STAGE",300,244,16,"left","middle","#d8d3df");
-    text("YOU",650,244,19,"center","middle","#f2a8bd","AMORIA");
-    text("AI CHEF",945,244,19,"center","middle","#cbb5e2","AMORIA");
+    roundedRect(130,175,1020,390,22,"rgba(35,23,37,.94)","#e7b5ca",2);
+    text("STAGE",260,216,17,"center","middle","#fff");
+    text("YOU",515,216,17,"center","middle","#fff");
+    text("AI CHEF",770,216,17,"center","middle","#fff");
+    text("STAGE WINNER",1015,216,17,"center","middle","#fff");
     ctx.strokeStyle="rgba(216,211,223,.36)";
-    ctx.beginPath();ctx.moveTo(225,268);ctx.lineTo(1055,268);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(165,240);ctx.lineTo(1115,240);ctx.stroke();
     const results=stats.stageResults;
     for(let i=0;i<results.length;i++){
-      const row=results[i],y=304+i*53;
-      text(row.name,250,y,20,"left","middle","#fff");
-      text(row.player,650,y,20,"center","middle",row.result==="player"?"#f2a8bd":"#fff");
-      text(row.ai,945,y,20,"center","middle",row.result==="ai"?"#d7c1ed":"#fff");
+      const row=results[i],y=278+i*55;
+      const winnerLabel=row.result==="player"?"You":row.result==="ai"?"AI Chef":"Tie";
+      text(row.name,260,y,19,"center","middle","#fff");
+      text(row.player,515,y,18,"center","middle","#fff");
+      text(row.ai,770,y,18,"center","middle","#fff");
+      text(winnerLabel,1015,y,18,"center","middle","#fff");
       if(i<results.length-1){
         ctx.strokeStyle="rgba(216,211,223,.16)";
-        ctx.beginPath();ctx.moveTo(225,y+26);ctx.lineTo(1055,y+26);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(165,y+27);ctx.lineTo(1115,y+27);ctx.stroke();
       }
     }
-    const totalsY=results.length?Math.min(530,304+results.length*53):345;
+    const totalsY=results.length?Math.min(518,278+results.length*55):350;
     ctx.strokeStyle="rgba(216,211,223,.42)";
-    ctx.beginPath();ctx.moveTo(225,totalsY-27);ctx.lineTo(1055,totalsY-27);ctx.stroke();
-    text("ROUND POINTS",250,totalsY,18,"left","middle","#d8d3df");
-    text(String(stats.playerPoints),650,totalsY,24,"center","middle","#f2a8bd","AMORIA");
-    text(String(stats.aiPoints),945,totalsY,24,"center","middle","#cbb5e2","AMORIA");
+    ctx.beginPath();ctx.moveTo(165,totalsY-28);ctx.lineTo(1115,totalsY-28);ctx.stroke();
+    text("STAGE POINTS",260,totalsY,18,"center","middle","#fff");
+    text(String(stats.playerPoints),515,totalsY,22,"center","middle","#fff","AMORIA");
+    text(String(stats.aiPoints),770,totalsY,22,"center","middle","#fff","AMORIA");
+    text(stats.playerPoints>stats.aiPoints?"You":stats.aiPoints>stats.playerPoints?"AI Chef":"Tie",1015,totalsY,18,"center","middle","#fff");
 
     const bx=460,by=603,bw=360,bh=72;
     const hover=mouse.x>=bx&&mouse.x<=bx+bw&&mouse.y>=by&&mouse.y<=by+bh;
@@ -1138,6 +1215,8 @@
     mouse.down=true;
     if(gameState==="menu"){
       if(mouse.x>=450&&mouse.x<=830&&mouse.y>=475&&mouse.y<=565)beginGame();
+    }else if(gameState==="briefing"){
+      if(mouse.x>=455&&mouse.x<=825&&mouse.y>=575&&mouse.y<=627)startBriefedStage();
     }else if(gameState==="shop"){
       handleShopClick(mouse.x,mouse.y);
     }else if(gameState==="assembly"){
@@ -1153,6 +1232,7 @@
     const t=e.changedTouches[0],r=canvas.getBoundingClientRect();
     mouse.x=(t.clientX-r.left)*W/r.width;mouse.y=(t.clientY-r.top)*H/r.height;
     if(gameState==="menu"&&mouse.x>=450&&mouse.x<=830&&mouse.y>=475&&mouse.y<=565)beginGame();
+    else if(gameState==="briefing"&&mouse.x>=455&&mouse.x<=825&&mouse.y>=575&&mouse.y<=627)startBriefedStage();
     else if(gameState==="shop")handleShopClick(mouse.x,mouse.y);
     else if(gameState==="assembly")handleAssemblyClick(mouse.x,mouse.y);
     else if(gameState==="ending"&&mouse.x>=460&&mouse.x<=820&&mouse.y>=603&&mouse.y<=675)resetGame();
@@ -1163,6 +1243,10 @@
     if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k)||k==="enter")e.preventDefault();
     if(k==="p"&&gameState!=="menu"){togglePause();return;}
     if(paused)return;
+    if(gameState==="briefing"&&(k==="enter"||k===" ")){
+      startBriefedStage();
+      return;
+    }
     if(gameState==="cutting"&&k===" "&&!keys[" "]){
       handleCutKey();
     }
@@ -1212,6 +1296,7 @@
 
     ctx.clearRect(0,0,W,H);
     if(gameState==="menu")drawMainMenu(now);
+    else if(gameState==="briefing")drawStageBriefing();
     else if(gameState==="shop")drawShopping(now);
     else if(gameState==="assembly")drawAssembly(now);
     else if(gameState==="cutting")drawCutting(now);
