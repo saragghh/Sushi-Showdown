@@ -198,10 +198,6 @@
     const resolvedSize=displayFont?size:clamp(size,16,26);
     ctx.font=`${resolvedSize}px ${displayFont?"AMORIA":"CreatoDisplay"}`;
     ctx.textAlign=align; ctx.textBaseline=baseline;
-    ctx.lineJoin="round";
-    ctx.lineWidth=displayFont?3.5:2.5;
-    ctx.strokeStyle="rgba(22,14,23,.94)";
-    ctx.strokeText(str,x,y);
     ctx.fillStyle="#fff";
     ctx.fillText(str,x,y);
     ctx.restore();
@@ -548,10 +544,10 @@
   // ==================== SHOP ====================
   function initShopItems() {
     const names=[...requiredNames,"Tomato","Cheese","Strawberry","Bread"];
-    const positions=shuffle([
-      [320,230],[500,230],[680,230],[860,230],[1000,230],[320,400],
-      [500,400],[680,400],[860,400],[1000,400]
-    ]);
+    const positions=shuffle(Array.from({length:10},(_,i)=>[
+      320+(i%5)*170,
+      230+Math.floor(i/5)*170
+    ]));
     shop.items=shuffle(names).map((name,i)=>({
       name, x:positions[i][0], y:positions[i][1], collected:false,
       required:requiredNames.includes(name)
@@ -601,9 +597,7 @@
     ctx.fillStyle="rgba(242,168,189,.12)";
     ctx.fillRect(250,250,820,8); ctx.fillRect(250,420,820,8);
     for(const item of shop.items){
-      const hover=mouse.x>=item.x-48&&mouse.x<=item.x+48&&mouse.y>=item.y-48&&mouse.y<=item.y+48;
       if(!item.collected){
-        roundedRect(item.x-48,item.y-48,96,96,12,hover?"rgba(242,168,189,.30)":"rgba(216,211,223,.10)",hover?"#f2a8bd":"rgba(216,211,223,.45)",2);
         drawIngredientIcon(item,item.x,item.y-5);
         text(item.name,item.x,item.y+38,12,"center","middle","#fff");
       }
