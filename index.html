@@ -681,8 +681,6 @@
           if(shop.collected.length===requiredNames.length)finishShopping();
         }else{
           playSound(sounds.click);
-          shop.playerProgress=clamp(shop.playerProgress-1,0,requiredNames.length);
-          shop.wrongFlash=70;
         }
         break;
       }
