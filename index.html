@@ -87,6 +87,8 @@
     slice: makeAudio("./assets/audio/slice.mp3", false, 0.65),
     move: makeAudio("./assets/audio/move.mp3", false, 0.4)
   };
+  let clickAudioContext = null;
+  let clickAudioBuffer = null;
   let musicStarted = false;
   let moveSoundCooldown = 0;
 
@@ -182,8 +184,35 @@
     audio.play().catch(() => {});
   }
 
-  function startMusic() {
+  function preloadClickSound() {
+    if (!window.AudioContext || window.location.protocol === "file:") return;
+    clickAudioContext = new window.AudioContext();
+    fetch("./assets/audio/click.mp3")
+      .then(response => {
+        if (!response.ok) throw new Error(`Click sound request failed: ${response.status}`);
+        return response.arrayBuffer();
+      })
+      .then(data => clickAudioContext.decodeAudioData(data))
+      .then(buffer => { clickAudioBuffer = buffer; })
+      .catch(error => console.warn("Could not preload click sound; using HTML audio playback.", error));
+  }
+
+  function playClickSound() {
+    if (clickAudioContext && clickAudioBuffer && clickAudioContext.state === "running") {
+      const source = clickAudioContext.createBufferSource();
+      source.buffer = clickAudioBuffer;
+      source.connect(clickAudioContext.destination);
+      source.start();
+      return;
+    }
+    playSound(sounds.click);
+  }
+
+  function startMusic(event) {
     musicStarted = true;
+    if (event && clickAudioContext?.state === "suspended") {
+      clickAudioContext.resume().catch(error => console.warn("Could not activate low-latency click audio.", error));
+    }
     if (!paused && sounds.music.paused) playSound(sounds.music);
   }
 
@@ -672,7 +701,7 @@
       if(item.collected)continue;
       if(mx>=item.x-48&&mx<=item.x+48&&my>=item.y-48&&my<=item.y+48){
         if(item.required){
-          playSound(sounds.click);
+          playClickSound();
           item.collected=true;
           if(!shop.collected.includes(item.name))shop.collected.push(item.name);
           shop.playerProgress=clamp(shop.playerProgress+1,0,requiredNames.length);
@@ -680,7 +709,7 @@
           shop.cartBump=12;
           if(shop.collected.length===requiredNames.length)finishShopping();
         }else{
-          playSound(sounds.click);
+          playClickSound();
         }
         break;
       }
@@ -1305,6 +1334,7 @@
   }
 
   // Initialize
+  preloadClickSound();
   startMusic();
   requestAnimationFrame(frame);
   </script>
