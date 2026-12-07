@@ -69,7 +69,6 @@
   const W = 1280, H = 720;
   let gameState = "menu";
   let briefingStage = "";
-  let briefingResult = "";
   let paused = false;
   let pausedAt = 0;
   let lastTime = performance.now();
@@ -146,7 +145,6 @@
   function resetGame() {
     gameState = "menu";
     briefingStage = "";
-    briefingResult = "";
     paused = false;
     pausedAt = 0;
     sessionStart = 0;
@@ -381,7 +379,7 @@
     shop:{
       number:"STAGE 1 / 4",
       title:"Shop for Ingredients",
-      instructions:["Find and collect all six sushi ingredients from the shelves.","Wrong-item clicks lower your progress, but keep ingredients already collected.","Collect every required ingredient before the AI chef's timer runs out."],
+      instructions:["Find and collect all six sushi ingredients from the shelves.","Only correct item clicks advance your progress; wrong clicks do not count.","Collect every required ingredient before the AI chef's timer runs out."],
       controls:"Click or tap an ingredient to collect it."
     },
     assembly:{
@@ -404,9 +402,8 @@
     }
   };
 
-  function showStageBriefing(stage,result=""){
+  function showStageBriefing(stage){
     briefingStage=stage;
-    briefingResult=result;
     stageCompleteMessage="";
     gameState="briefing";
     clearStageInputs();
@@ -415,7 +412,6 @@
   function startBriefedStage(){
     const stage=briefingStage;
     briefingStage="";
-    briefingResult="";
     if(stage==="shop")startShopping();
     else if(stage==="assembly")startAssembly();
     else if(stage==="cutting")startCutting();
@@ -430,10 +426,6 @@
     roundedRect(190,80,900,555,24,"rgba(28,18,30,.94)","rgba(231,181,202,.88)",3);
     text(info.number,640,127,18,"center","middle","#fff","AMORIA");
     text(info.title,640,184,39,"center","middle","#fff","AMORIA");
-    if(briefingResult){
-      roundedRect(315,219,650,44,12,"rgba(73,48,70,.94)","rgba(216,211,223,.5)",1);
-      text(briefingResult,640,241,18,"center","middle","#fff");
-    }
     let y=310;
     for(const instruction of info.instructions){
       ctx.beginPath();ctx.arc(275,y-3,6,0,Math.PI*2);ctx.fillStyle="#f2a8bd";ctx.fill();
@@ -682,7 +674,7 @@
   function updateShopping(dt) {
     if(shop.complete){
       if(performance.now()>transitionUntil) {
-        showStageBriefing("assembly",stageCompleteMessage);
+        showStageBriefing("assembly");
       }
       return;
     }
@@ -749,6 +741,7 @@
 
   function answerAssembly(choiceIndex) {
     if(!assembly.canAnswer||assembly.complete)return;
+    playClickSound();
     if(elapsedSince(stageStart)>=CONFIG.aiAssemblyDuration){
       finishStageForAI();
       return;
@@ -873,7 +866,7 @@
   function updateAssembly(dt) {
     if(assembly.complete){
       if(performance.now()>transitionUntil){
-        showStageBriefing("cutting",stageCompleteMessage);
+        showStageBriefing("cutting");
       }
     }else if(assembly.step>=CONFIG.ingredientsPerRoll){
       if(!transitionUntil)finishAssembly();
@@ -957,7 +950,7 @@
   function updateCutting(dt) {
     if(cutting.complete){
       if(performance.now()>transitionUntil){
-        showStageBriefing("serving",stageCompleteMessage);
+        showStageBriefing("serving");
       }
       return;
     }
@@ -1235,7 +1228,10 @@
     mouse.y=(e.clientY-r.top)*H/r.height;
     mouse.down=true;
     if(gameState==="menu"){
-      if(mouse.x>=450&&mouse.x<=830&&mouse.y>=475&&mouse.y<=565)beginGame();
+      if(mouse.x>=450&&mouse.x<=830&&mouse.y>=475&&mouse.y<=565){
+        playClickSound();
+        beginGame();
+      }
     }else if(gameState==="briefing"){
       if(mouse.x>=455&&mouse.x<=825&&mouse.y>=575&&mouse.y<=627)startBriefedStage();
     }else if(gameState==="shop"){
@@ -1243,7 +1239,10 @@
     }else if(gameState==="assembly"){
       handleAssemblyClick(mouse.x,mouse.y);
     }else if(gameState==="ending"){
-      if(mouse.x>=460&&mouse.x<=820&&mouse.y>=603&&mouse.y<=675)resetGame();
+      if(mouse.x>=460&&mouse.x<=820&&mouse.y>=603&&mouse.y<=675){
+        playClickSound();
+        resetGame();
+      }
     }
   });
   canvas.addEventListener("mouseup",()=>mouse.down=false);
@@ -1252,11 +1251,11 @@
     if(paused)return;
     const t=e.changedTouches[0],r=canvas.getBoundingClientRect();
     mouse.x=(t.clientX-r.left)*W/r.width;mouse.y=(t.clientY-r.top)*H/r.height;
-    if(gameState==="menu"&&mouse.x>=450&&mouse.x<=830&&mouse.y>=475&&mouse.y<=565)beginGame();
+    if(gameState==="menu"&&mouse.x>=450&&mouse.x<=830&&mouse.y>=475&&mouse.y<=565){playClickSound();beginGame();}
     else if(gameState==="briefing"&&mouse.x>=455&&mouse.x<=825&&mouse.y>=575&&mouse.y<=627)startBriefedStage();
     else if(gameState==="shop")handleShopClick(mouse.x,mouse.y);
     else if(gameState==="assembly")handleAssemblyClick(mouse.x,mouse.y);
-    else if(gameState==="ending"&&mouse.x>=460&&mouse.x<=820&&mouse.y>=603&&mouse.y<=675)resetGame();
+    else if(gameState==="ending"&&mouse.x>=460&&mouse.x<=820&&mouse.y>=603&&mouse.y<=675){playClickSound();resetGame();}
   },{passive:false});
 
   window.addEventListener("keydown",e=>{
