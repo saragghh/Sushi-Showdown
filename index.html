@@ -1233,7 +1233,10 @@
         beginGame();
       }
     }else if(gameState==="briefing"){
-      if(mouse.x>=455&&mouse.x<=825&&mouse.y>=575&&mouse.y<=627)startBriefedStage();
+      if(mouse.x>=455&&mouse.x<=825&&mouse.y>=575&&mouse.y<=627){
+        playClickSound();
+        startBriefedStage();
+      }
     }else if(gameState==="shop"){
       handleShopClick(mouse.x,mouse.y);
     }else if(gameState==="assembly"){
@@ -1252,7 +1255,7 @@
     const t=e.changedTouches[0],r=canvas.getBoundingClientRect();
     mouse.x=(t.clientX-r.left)*W/r.width;mouse.y=(t.clientY-r.top)*H/r.height;
     if(gameState==="menu"&&mouse.x>=450&&mouse.x<=830&&mouse.y>=475&&mouse.y<=565){playClickSound();beginGame();}
-    else if(gameState==="briefing"&&mouse.x>=455&&mouse.x<=825&&mouse.y>=575&&mouse.y<=627)startBriefedStage();
+    else if(gameState==="briefing"&&mouse.x>=455&&mouse.x<=825&&mouse.y>=575&&mouse.y<=627){playClickSound();startBriefedStage();}
     else if(gameState==="shop")handleShopClick(mouse.x,mouse.y);
     else if(gameState==="assembly")handleAssemblyClick(mouse.x,mouse.y);
     else if(gameState==="ending"&&mouse.x>=460&&mouse.x<=820&&mouse.y>=603&&mouse.y<=675){playClickSound();resetGame();}
@@ -1264,6 +1267,7 @@
     if(k==="p"&&gameState!=="menu"){togglePause();return;}
     if(paused)return;
     if(gameState==="briefing"&&(k==="enter"||k===" ")){
+      playClickSound();
       startBriefedStage();
       return;
     }
