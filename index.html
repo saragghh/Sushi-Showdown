@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sushi Showdown</title>
   <style>
+    /* AI-assisted: Copilot integrated the supplied CreatoDisplay and AMORIA fonts. */
     @font-face {
       font-family: CreatoDisplay;
       src: url("./assets/fonts/CreatoDisplay-Regular.otf") format("opentype");
@@ -15,6 +16,7 @@
       src: url("./assets/fonts/AMORIA.otf") format("opentype");
       font-display: swap;
     }
+    /* Shared color palette for the game and surrounding page. */
     :root {
       --pink:#f2a8bd; --blush:#e7b5ca; --lavender:#b9a0d3;
       --silver:#d8d3df; --plum:#382536; --midnight:#211821;
@@ -31,6 +33,7 @@
         radial-gradient(circle at 50% 20%, rgba(242,168,189,.10), transparent 38%),
         #130d16;
     }
+    /* Scale the game to the viewport while keeping its 16:9 aspect ratio. */
     #wrap {
       width:min(100vw, calc(100vh * 16 / 9));
       height:min(100vh, calc(100vw * 9 / 16));
@@ -44,10 +47,16 @@
   </style>
 </head>
 <body>
+  <!-- The game is drawn on a single canvas with a fixed 1280 x 720 coordinate system. -->
   <div id="wrap"><canvas id="game" width="1280" height="720"></canvas></div>
   <script>
   "use strict";
 
+  // AI attribution: These comments identify sections affected by GitHub Copilot based on our user testing.
+  // The labels describe documented feature-level changes, not exact line-by-line authorship.
+  
+  // AI-assisted: Configuration revised for one six-ingredient roll and wider cutting tolerances.
+  // Central gameplay settings: AI time limits (seconds), movement speeds, and stage goals.
   // ==================== CONFIGURATION ====================
   const CONFIG = {
     requiredIngredients: 6,
@@ -65,22 +74,27 @@
     requiredCustomers: 3
   };
 
+  // ==================== SHARED GAME STATE ====================
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d");
   const W = 1280, H = 720;
+  // The current screen controls that update, drawing, and input functions run.
   let gameState = "menu";
   let briefingStage = "";
   let paused = false;
   let pausedAt = 0;
   let lastTime = performance.now();
+  // Timestamps in milliseconds track the session, current stage, and delayed transitions.
   let sessionStart = 0;
   let stageStart = 0;
   let transitionUntil = 0;
   let stageCompleteMessage = "";
+  // Input state is shared across screens; coordinates use the internal canvas dimensions.
   let mouse = { x:0, y:0, down:false };
   let keys = {};
   let enterPressed = false;
   const sceneImages = {};
+  // AI-assisted: Integrated the supplied background music and click, slice, and movement sound effects.
   const sounds = {
     music: makeAudio("./assets/audio/background.mp3", true, 0.18),
     click: makeAudio("./assets/audio/click.mp3", false, 0.55),
@@ -92,6 +106,8 @@
   let musicStarted = false;
   let moveSoundCooldown = 0;
 
+  // AI-assisted: Stage results, cutting score, and stage-win points are part of the revised scoring system.
+  // Store performance across all four stages for the final results table.
   const stats = {
     shopTime: null,
     assemblyAccuracy: null,
@@ -111,11 +127,13 @@
   const requiredNames = ["Sushi rice","Nori","Salmon","Cucumber","Egg","Avocado"];
   const shelfColors = ["#f3d28a","#386b55","#ef6f91","#98c96d","#ffd98a","#7bbd78","#ef8c72","#d8d3df","#f49aaf","#d0a8d8"];
 
+  // Each stage has its own state object, initialized when the stage begins.
   let shop = {};
   let assembly = {};
   let cutting = {};
   let serving = {};
 
+  // ==================== UTILITIES, PAUSE, AND RESET ====================
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function lerp(a,b,t) { return a + (b-a)*t; }
   function smooth(v) { return clamp(v,0,100); }
@@ -130,6 +148,7 @@
       return;
     }
 
+    // Shift timers forward by the pause duration so paused time does not count toward the race.
     const pauseDuration = performance.now() - pausedAt;
     if (sessionStart) sessionStart += pauseDuration;
     if (stageStart) stageStart += pauseDuration;
@@ -143,6 +162,7 @@
     if(musicStarted)startMusic();
   }
 
+  // Return to the menu and clear session scores and input before a new game.
   function resetGame() {
     gameState = "menu";
     briefingStage = "";
@@ -163,6 +183,7 @@
   }
 
   // ==================== DRAWING HELPERS ====================
+  // Reusable canvas primitive for panels, buttons, and progress bars.
   function roundedRect(x,y,w,h,r,fill,stroke,linewidth=2) {
     ctx.beginPath();
     ctx.roundRect(x,y,w,h,r);
@@ -170,6 +191,7 @@
     if (stroke) { ctx.strokeStyle=stroke; ctx.lineWidth=linewidth; ctx.stroke(); }
   }
 
+  // AI-assisted: Audio playback helpers support the supplied sound assets.
   function makeAudio(src,loop,volume) {
     const audio = new Audio(src);
     audio.loop = loop;
@@ -183,6 +205,7 @@
     audio.play().catch(() => {});
   }
 
+  // Preload short click audio for faster playback when supported; local files use HTML audio instead.
   function preloadClickSound() {
     if (!window.AudioContext || window.location.protocol === "file:") return;
     clickAudioContext = new window.AudioContext();
@@ -196,6 +219,7 @@
       .catch(error => console.warn("Could not preload click sound; using HTML audio playback.", error));
   }
 
+  // Prefer the decoded audio buffer when available, otherwise use the regular audio element.
   function playClickSound() {
     if (clickAudioContext && clickAudioBuffer && clickAudioContext.state === "running") {
       const source = clickAudioContext.createBufferSource();
@@ -207,6 +231,7 @@
     playSound(sounds.click);
   }
 
+  // AI-assisted: The background music was revised to continue through the menu, gameplay, and ending.
   function startMusic(event) {
     musicStarted = true;
     if (event && clickAudioContext?.state === "suspended") {
@@ -220,6 +245,7 @@
     sounds.move.currentTime = 0;
   }
 
+  // AI-assisted: Canvas text uses CreatoDisplay for body text and AMORIA for display text.
   function text(str,x,y,size=24,align="left",baseline="alphabetic",color="#fff",font="CreatoDisplay") {
     ctx.save();
     const displayFont=font==="AMORIA";
@@ -241,6 +267,7 @@
     ctx.closePath(); ctx.fill(); ctx.restore();
   }
 
+  // Convert a percentage from 0 to 100 into the width of the filled bar.
   function progressBar(x,y,w,label,value,color) {
     roundedRect(x,y,w,28,14,"rgba(33,24,33,.72)","rgba(216,211,223,.55)");
     const pw=(w-8)*smooth(value)/100;
@@ -248,6 +275,7 @@
     text(label,x+w/2,y-8,17,"center","alphabetic","#fff");
   }
 
+  // Draw a stylized sushi roll using canvas shapes rather than an image asset.
   function drawSushiRoll(cx,cy,scale=1,ingredientCount=4,vertical=false) {
     ctx.save(); ctx.translate(cx,cy); ctx.scale(scale,scale);
     if (vertical) {
@@ -271,6 +299,7 @@
     ctx.restore();
   }
 
+  // Fallback background when a scene image is missing or has not loaded.
   function drawBackground(tint="rgba(56,37,54,.35)") {
     const g=ctx.createLinearGradient(0,0,0,H);
     g.addColorStop(0,"#4a354f"); g.addColorStop(.6,"#352735"); g.addColorStop(1,"#1a1420");
@@ -282,9 +311,11 @@
     ctx.globalAlpha=1;
   }
 
+  // AI-assisted: Loads the background image assets, with a fallback if an image is unavailable.
   function drawSceneBackground(name, overlay="rgba(25,16,27,.42)") {
     const image=sceneImages[name];
     if(image&&image.complete&&image.naturalWidth){
+      // Scale to cover the canvas, then center the image; the overlay improves text contrast.
       const scale=Math.max(W/image.naturalWidth,H/image.naturalHeight);
       const dw=image.naturalWidth*scale, dh=image.naturalHeight*scale;
       ctx.drawImage(image,(W-dw)/2,(H-dh)/2,dw,dh);
@@ -295,10 +326,12 @@
     }
   }
 
+  // AI-assisted: Detect pedestrian collisions and restart the serving stage, resetting progress and providing feedback.
   function bumpsIntoPedestrian(x,y){
     return serving.pedestrians.some(w=>Math.hypot(x-w.x,y-(w.y+13))<serving.player.r+18);
   }
 
+  // Reset the serving timer, player position, and all delivered orders after a collision.
   function restartServingAfterBump(){
     serving.player.x=serving.spawn.x;
     serving.player.y=serving.spawn.y;
@@ -314,12 +347,15 @@
     stopMoveSound();
   }
 
+  // AI-assisted: Record each stage's result and award points to its actual winner.
+  // Store display-ready scores and award one point to the stage winner; ties award neither chef a point.
   function recordStageResult(name,playerDisplay,aiDisplay,result) {
     stats.stageResults.push({name,player:playerDisplay,ai:aiDisplay,result});
     if(result==="player")stats.playerPoints++;
     else if(result==="ai")stats.aiPoints++;
   }
 
+  // AI-assisted: End the current stage when the AI chef wins, rather than ending the whole game.
   function finishStageForAI() {
     if(gameState==="shop"){
       if(shop.complete)return;
@@ -353,6 +389,7 @@
     }
   }
 
+  // The rival chef is simulated using elapsed time, not a live AI model.
   function aiProgress(start,duration) {
     return clamp(elapsedSince(start)/duration*100,0,100);
   }
@@ -362,6 +399,7 @@
   }
 
   // ==================== STATE TRANSITIONS ====================
+  // AI-assisted: Keep background music playing as the game begins.
   function beginGame() {
     resetGame();
     startMusic();
@@ -369,10 +407,12 @@
     showStageBriefing("shop");
   }
 
+  // Prevent held keys or clicks from carrying over into the next screen.
   function clearStageInputs() {
     keys={}; mouse.down=false; enterPressed=false;
   }
 
+  // Store stage instructions separately so the same briefing screen can render all four sets.
   const stageBriefings={
     shop:{
       number:"STAGE 1 / 4",
@@ -407,6 +447,7 @@
     clearStageInputs();
   }
 
+  // Start the selected stage only after the player confirms the briefing.
   function startBriefedStage(){
     const stage=briefingStage;
     briefingStage="";
@@ -441,6 +482,7 @@
     text("READY — BEGIN STAGE",640,583,21,"center","middle","#fff","AMORIA");
   }
 
+  // ==================== STAGE INITIALIZATION ====================
   function startShopping() {
     gameState="shop"; clearStageInputs(); stageStart=performance.now(); transitionUntil=0;
     shop={
@@ -454,6 +496,7 @@
     initShopItems();
   }
 
+  // Reset roll-building state and generate the first math question.
   function startAssembly() {
     gameState="assembly"; clearStageInputs(); stageStart=performance.now(); transitionUntil=0;
     assembly={
@@ -464,6 +507,7 @@
     nextAssemblyQuestion();
   }
 
+  // AI-assisted: Initialize the guidelines for the sushi roll.
   function startCutting() {
     gameState="cutting"; clearStageInputs(); stageStart=performance.now(); transitionUntil=0;
     cutting={
@@ -474,6 +518,7 @@
     cutting.nextGuidelineX=720+12*CONFIG.cuttingGuideSpacing;
   }
 
+  // Initialize the player spawn, customer destinations, and pedestrian movement ranges.
   function startServing() {
     gameState="serving"; clearStageInputs(); stageStart=performance.now(); transitionUntil=0;
     serving={
@@ -496,6 +541,9 @@
     };
   }
 
+  // AI-assisted: Save player and AI performance for the side-by-side comparison table on the ending screen.
+  // ==================== STAGE COMPLETION AND RESULTS ====================
+  // Completion functions save the result and schedule a short feedback period before advancing.
   function finishShopping() {
     if (shop.complete) return;
     shop.complete=true;
@@ -549,6 +597,8 @@
   }
 
   // ==================== MAIN MENU ====================
+  // AI-assisted: Reuse the supplied Stage 3 background for the main menu.
+  // Render the title screen and use the mouse position to highlight the Begin button.
   function drawMainMenu(t) {
     drawSceneBackground("stage3-bg","rgba(18,11,22,.24)");
     roundedRect(270,115,740,355,28,"rgba(27,16,30,.66)","rgba(242,168,189,.72)",2);
@@ -566,6 +616,9 @@
   }
 
   // ==================== SHOP ====================
+  // AI-assisted: Randomize the ingredient names and shelf positions each round.
+  // AI-assisted: Adjust shelf item coordinates to keep the ingredients inside the shelf box.
+  // Stage 1: populate shelves, draw the shopping interface, and handle ingredient selection.
   function initShopItems() {
     const names=[...requiredNames,"Tomato","Cheese","Strawberry","Bread"];
     const positions=shuffle(Array.from({length:10},(_,i)=>[
@@ -578,6 +631,7 @@
     }));
   }
 
+  // Fisher-Yates shuffle: swap each item with a randomly selected earlier item (or itself).
   function shuffle(items) {
     for(let i=items.length-1;i>0;i--){
       const j=Math.floor(Math.random()*(i+1));
@@ -586,6 +640,7 @@
     return items;
   }
 
+  // Draw each ingredient icon around its supplied center point.
   function drawIngredientIcon(item,x,y) {
     ctx.save(); ctx.translate(x,y);
     if(item.name==="Sushi rice"){ctx.fillStyle="#f6eee2";for(let i=0;i<13;i++){ctx.beginPath();ctx.arc((i%5)*9-18,Math.floor(i/5)*9-8,5,0,7);ctx.fill();}}
@@ -617,6 +672,7 @@
     text(seconds.toFixed(1)+" s",55,88,34,"left","middle","#fff");
 
     // shelves
+    // AI-assisted: Shelf bounds and ingredient rendering positions are the related layout code for the item alignment fix.
     roundedRect(250,210,820,330,20,"rgba(45,31,46,.86)","#b9a0d3",2);
     ctx.fillStyle="rgba(242,168,189,.12)";
     ctx.fillRect(250,285,820,8); ctx.fillRect(250,455,820,8);
@@ -653,6 +709,7 @@
     }
     ctx.restore();
 
+    // Temporary feedback effects; remove expired collection particles from the array.
     if(shop.wrongFlash>0){
       roundedRect(470,535,340,55,18,"rgba(120,40,70,.94)","#ffb0bd",2);
       text("WRONG ITEM!  -1 progress",640,562,23,"center","middle","#fff");
@@ -674,6 +731,7 @@
     return elapsedSince(stageStart)/CONFIG.aiShopDuration*100;
   }
 
+  // AI-assisted: Advance to the next stage after either chef wins; stop shopping when the AI reaches its time limit.
   function updateShopping(dt) {
     if(shop.complete){
       if(performance.now()>transitionUntil) {
@@ -686,6 +744,8 @@
     }
   }
 
+  // AI-assisted: Ingredient selection uses the supplied click sound and checks whether the AI chef has already won.
+  // Hit-test uncollected shelf items and update progress only for required ingredients.
   function handleShopClick(mx,my) {
     if(!shop.items||shop.complete)return;
     if(elapsedSince(stageStart)>=CONFIG.aiShopDuration){
@@ -712,6 +772,8 @@
   }
 
   // ==================== ASSEMBLY ====================
+  // AI-assisted: Generate more complex math questions, including multistep arithmetic.
+  // Stage 2: generate a question, process answers, and build the roll one ingredient at a time.
   function nextAssemblyQuestion() {
     const type=randomInt(0,3);
     let a,b,c,answer;
@@ -729,6 +791,7 @@
       answer=(a+b)*c;assembly.question=`(${a} + ${b}) × ${c} = ?`;
     }
     assembly.answer=answer;
+    // Use a Set to prevent duplicate answer choices, including duplicates of the correct answer.
     const set=new Set([answer]);
     while(set.size<4){
       let delta=randomInt(-18,18);
@@ -742,6 +805,7 @@
   }
   function randomInt(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
 
+  // AI-assisted: Complete one roll after six correct answers; incorrect answers do not add ingredients.
   function answerAssembly(choiceIndex) {
     if(!assembly.canAnswer||assembly.complete)return;
     playClickSound();
@@ -750,6 +814,7 @@
       return;
     }
     assembly.selected=choiceIndex;
+    // Lock answers during feedback so repeated clicks cannot count the same question twice.
     assembly.canAnswer=false;
     const correctChoice=Number(assembly.choices[choiceIndex])===getAssemblyAnswer();
     stats.assemblyAttempts++;
@@ -776,6 +841,7 @@
     return assembly.answer;
   }
 
+  // AI-assisted: Assembly progress is based on the six correct ingredient steps.
   function assemblyHumanProgress(){
     return assembly.step/CONFIG.ingredientsPerRoll*100;
   }
@@ -786,6 +852,7 @@
     ctx.fillRect(0,145,W,575);
     roundedRect(35,30,205,95,18,"rgba(56,37,54,.88)","#f2a8bd",2);
     text("ACCURACY",137,58,16,"center","middle","#d8d3df");
+    // Accuracy counts all attempts; ingredient progress counts only correct answers.
     const acc=stats.assemblyAttempts?stats.assemblyCorrect/stats.assemblyAttempts*100:100;
     text(acc.toFixed(0)+"%",137,98,42,"center","middle","#fff","AMORIA");
 
@@ -844,6 +911,7 @@
     }
   }
 
+  // Visualize the roll using ingredient layers selected by the current assembly step.
   function drawAssemblyRoll(cx,cy) {
     ctx.save();
     roundedRect(cx-355,cy-82,710,164,16,"#cbbcae","#e7b5ca",3);
@@ -864,6 +932,7 @@
     ctx.restore();
   }
 
+  // AI-assisted: Finish assembly when the six steps are complete or the AI chef wins, then advance.
   function updateAssembly(dt) {
     if(assembly.complete){
       if(performance.now()>transitionUntil){
@@ -882,6 +951,7 @@
     }
   }
 
+  // Match clicks to the same answer-button bounds used in drawAssembly().
   function handleAssemblyClick(mx,my) {
     if(!assembly.canAnswer)return;
     const bw=150,bh=58,gap=24,startX=680-(4*bw+3*gap)/2,y=345;
@@ -892,6 +962,8 @@
   }
 
   // ==================== CUTTING ====================
+  // AI-assisted: Cutting progress now comes from the score out of 12, not elapsed time. 
+  // Stage 3: convert the timing-based score into progress toward 12 points.
   function cuttingHumanProgress() {
     return stats.cuttingScore/12*100;
   }
@@ -909,6 +981,7 @@
     progressBar(320,170,300,"AI Chef",aiProgress(stageStart,CONFIG.aiCutDuration),"#b9a0d3");
     progressBar(660,170,300,`You • ${stats.cuttingScore}/12`,cuttingHumanProgress(),"#f2a8bd");
 
+    // AI-assisted: Draw one continuous sushi roll with moving cut guidelines instead of three separate rolls.
     // conveyor
     roundedRect(-40,350,W+80,145,22,"#271b25","#d8d3df",3);
     ctx.fillStyle="#f5ede2";ctx.fillRect(0,370,W,105);
@@ -924,12 +997,14 @@
       ctx.beginPath();ctx.arc(x-15,389,5,0,Math.PI*2);ctx.fill();
     }
 
+    // Draw only visible guides; used guides are displayed with a different line style.
     for(const g of cutting.guidelines){
       if(g.x<-100||g.x>W+100)continue;
       ctx.strokeStyle=g.used?"rgba(242,168,189,.35)":"rgba(255,255,255,.9)";
       ctx.setLineDash(g.used?[]:[8,7]);ctx.lineWidth=3;
       ctx.beginPath();ctx.moveTo(g.x,340);ctx.lineTo(g.x,505);ctx.stroke();ctx.setLineDash([]);
     }
+    // The knife stays at x = 640 while the guidelines move past it.
     ctx.strokeStyle="rgba(242,168,189,.72)";
     ctx.setLineDash([10,8]);ctx.beginPath();ctx.moveTo(640,315);ctx.lineTo(640,520);ctx.stroke();ctx.setLineDash([]);
     ctx.save();ctx.translate(640,cutting.knifePhase>0?315:275);
@@ -948,6 +1023,7 @@
     }
   }
 
+  // AI-assisted: Move and replenish guidelines continuously until the player reaches 12 points or the AI wins.
   function updateCutting(dt) {
     if(cutting.complete){
       if(performance.now()>transitionUntil){
@@ -963,8 +1039,10 @@
       finishStageForAI();
       return;
     }
+    // Use delta time (seconds) to move guides independently of the frame rate.
     if(cutting.knifePhase>0)cutting.knifePhase-=dt*4;
     for(const g of cutting.guidelines)g.x-=CONFIG.conveyorSpeed*dt;
+    // Remove off-screen guides and append new ones at the same spacing.
     cutting.guidelines=cutting.guidelines.filter(g=>g.x>=-100);
     while(cutting.guidelines.length<12) {
       const last=cutting.guidelines[cutting.guidelines.length-1];
@@ -977,6 +1055,8 @@
     cutting.feedbackUntil=performance.now()+650;
   }
 
+  // AI-assisted: Score cuts using wider timing tolerances and give +3, +1, or -1 feedback, with a fixed range of 0–12.
+  // AI-assisted: Address repeated terrible cuts by keeping a future guideline available after an early miss and consuming successful or already-passed targets.
   function handleCutKey() {
     if(cutting.complete||stats.cuttingScore>=12)return;
     if(elapsedSince(stageStart)>=CONFIG.aiCutDuration){
@@ -987,10 +1067,12 @@
     playSound(sounds.slice);
     const available=cutting.guidelines.filter(g=>!g.used);
     if(!available.length)return;
+    // Select the nearest unused guideline and measure its distance from the fixed knife position.
     available.sort((a,b)=>Math.abs(a.x-640)-Math.abs(b.x-640));
     const target=available[0],distance=Math.abs(target.x-640);
     stats.cuttingAttempts++;
     stats.cuttingResolved++;
+    // Classify the input by distance and keep the score between 0 and 12.
     if(distance<=CONFIG.perfectCutTolerance){
       stats.cuttingCorrect++;
       stats.cuttingScore=clamp(stats.cuttingScore+3,0,12);
@@ -1009,6 +1091,7 @@
   }
 
   // ==================== SERVING ====================
+  // Stage 4: invisible rectangular collision bounds aligned with the restaurant background.
   const obstacles=[
     {x:0,y:175,w:1280,h:105},
     {x:190,y:237,w:235,h:138},
@@ -1018,6 +1101,7 @@
     {x:888,y:494,w:222,h:138}
   ];
 
+  // Test the player circle against the closest point on a rectangular obstacle.
   function circleRectCollides(cx,cy,r,rect){
     const nearX=clamp(cx,rect.x,rect.x+rect.w),nearY=clamp(cy,rect.y,rect.y+rect.h);
     return (cx-nearX)**2+(cy-nearY)**2<r*r;
@@ -1030,9 +1114,11 @@
     if(keys.a||keys.arrowleft)dx-=1;
     if(keys.d||keys.arrowright)dx+=1;
     if(dx||dy){
+      // Normalize diagonal movement so it is no faster than horizontal or vertical movement.
       const len=Math.hypot(dx,dy);dx/=len;dy/=len;
       const p=serving.player;
       const nx=clamp(p.x+dx*CONFIG.playerSpeed*dt,p.r, W-p.r);
+      // AI-assisted: Play movement audio and restart serving if the player's next position hits a pedestrian.
       const ny=clamp(p.y+dy*CONFIG.playerSpeed*dt,p.r,H-p.r);
       moveSoundCooldown-=dt;
       if(moveSoundCooldown<=0){
@@ -1043,6 +1129,7 @@
         restartServingAfterBump();
         return;
       }
+      // Resolve horizontal and vertical movement separately to allow sliding along walls.
       let blocked=obstacles.some(o=>circleRectCollides(nx,p.y,p.r,o));
       if(!blocked)p.x=nx;
       blocked=obstacles.some(o=>circleRectCollides(p.x,ny,p.r,o));
@@ -1050,6 +1137,7 @@
     }
   }
 
+  // Draw customers and pedestrians from reusable shapes with different color palettes.
   function drawPerson(x,y,scale,colors){
     ctx.save();
     ctx.translate(x,y);
@@ -1120,6 +1208,7 @@
       }
     }
 
+    // AI-assisted: Replace the original player representation with the supplied chef sprite.
     // player
     const p=serving.player;
     const chef=sceneImages["serving-chef"];
@@ -1149,6 +1238,7 @@
     }
   }
 
+  // AI-assisted: End serving if the AI wins, and detect collisions caused by moving pedestrians.
   function updateServing(dt) {
     if(serving.complete){
       if(performance.now()>transitionUntil){
@@ -1162,6 +1252,7 @@
       return;
     }
     for(const p of serving.pedestrians){
+      // Advance the pedestrian, reversing direction at the edges of its movement range.
       p.x+=p.dx*dt;
       if(p.x<p.range[0]||p.x>p.range[1])p.dx*=-1;
     }
@@ -1175,6 +1266,7 @@
     }
   }
 
+  // Serve an unfinished customer within 65 canvas pixels of the player.
   function handleServe() {
     if(serving.complete)return;
     if(elapsedSince(stageStart)>=CONFIG.aiServeDuration){
@@ -1207,6 +1299,7 @@
     return 100;
   }
 
+  // AI-assisted: Determine the overall winner from actual stage points, including ties; replace the timer and progress bars with a results table.
   function drawEnding(t) {
     drawSceneBackground("stage3-bg","rgba(20,13,22,.55)");
     const winner=stats.aiPoints>stats.playerPoints
@@ -1215,6 +1308,7 @@
     text(headline,640,111,46,"center","middle","#fff","AMORIA");
 
     roundedRect(130,175,1020,390,22,"rgba(35,23,37,.94)","#e7b5ca",2);
+    // AI-assisted: Use consistent score text styling and a separate STAGE WINNER column instead of color or font-weight comparisons.
     roundedRect(900,187,230,366,14,"rgba(242,168,189,.13)","rgba(242,168,189,.72)",2);
     text("STAGE",260,216,17,"center","middle","#fff");
     text("YOU",515,216,17,"center","middle","#fff");
@@ -1222,6 +1316,7 @@
     text("STAGE WINNER",1015,216,17,"center","middle","#fff");
     ctx.strokeStyle="rgba(216,211,223,.36)";
     ctx.beginPath();ctx.moveTo(165,240);ctx.lineTo(1115,240);ctx.stroke();
+    // Build one results row per completed stage using the scores saved during gameplay.
     const results=stats.stageResults;
     for(let i=0;i<results.length;i++){
       const row=results[i],y=278+i*55;
@@ -1235,6 +1330,7 @@
         ctx.beginPath();ctx.moveTo(165,y+27);ctx.lineTo(1115,y+27);ctx.stroke();
       }
     }
+    // Summarize total stage wins below the individual results.
     const totalsY=results.length?Math.min(518,278+results.length*55):350;
     ctx.strokeStyle="rgba(216,211,223,.42)";
     ctx.beginPath();ctx.moveTo(165,totalsY-28);ctx.lineTo(1115,totalsY-28);ctx.stroke();
@@ -1253,11 +1349,13 @@
   }
 
   // ==================== INPUT ====================
+  // Map browser pointer coordinates to the fixed canvas coordinate system for accurate hit tests.
   canvas.addEventListener("mousemove",e=>{
     const r=canvas.getBoundingCanvasRect?.()||canvas.getBoundingClientRect();
     mouse.x=(e.clientX-r.left)*W/r.width;
     mouse.y=(e.clientY-r.top)*H/r.height;
   });
+  // Dispatch mouse clicks according to the current screen.
   canvas.addEventListener("mousedown",e=>{
     e.preventDefault();
     if(paused)return;
@@ -1287,6 +1385,7 @@
     }
   });
   canvas.addEventListener("mouseup",()=>mouse.down=false);
+  // Touch input uses the same canvas coordinates and click-based stage handlers.
   canvas.addEventListener("touchstart",e=>{
     e.preventDefault();
     if(paused)return;
@@ -1299,6 +1398,7 @@
     else if(gameState==="ending"&&mouse.x>=460&&mouse.x<=820&&mouse.y>=603&&mouse.y<=675){playClickSound();resetGame();}
   },{passive:false});
 
+  // Keyboard controls: P pauses, Enter/Space starts a briefing, Space slices, and Enter serves.
   window.addEventListener("keydown",e=>{
     const k=e.key.toLowerCase();
     if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k)||k==="enter")e.preventDefault();
@@ -1309,6 +1409,7 @@
       startBriefedStage();
       return;
     }
+    // Trigger one action per key press instead of repeating while the key is held.
     if(gameState==="cutting"&&k===" "&&!keys[" "]){
       handleCutKey();
     }
@@ -1322,15 +1423,19 @@
     keys[k]=false;
     if(k==="enter")enterPressed=false;
   });
+  // Clear held inputs when the browser loses focus to prevent stuck movement.
   window.addEventListener("blur",()=>{
     keys={};
     enterPressed=false;
     mouse.down=false;
     stopMoveSound();
   });
+  // AI-assisted: Start music on user interaction so playback can continue across all screens.
   window.addEventListener("pointerdown",startMusic,{once:true});
   window.addEventListener("keydown",startMusic,{once:true});
 
+  // AI-assisted: Load the supplied background images and serving chef sprite.
+  // ==================== ASSET LOADING ====================
   const imageSources={
     "stage1-bg":"./assets/images/stage1-bg.png",
     "stage2-bg":"./assets/images/stage2-bg.png",
@@ -1346,9 +1451,12 @@
   }
 
   // ==================== MAIN LOOP ====================
+  // The animation loop updates game logic, draws the active screen, and requests the next frame.
   function frame(now) {
+    // Limit elapsed time per frame to avoid large movement jumps after a delay.
     const dt=Math.min(.033,(now-lastTime)/1000||0);
     lastTime=now;
+    // Update gameplay only while unpaused; menu and briefing screens do not need stage updates.
     if(!paused){
       if(gameState==="shop")updateShopping(dt);
       else if(gameState==="assembly")updateAssembly(dt);
@@ -1356,6 +1464,7 @@
       else if(gameState==="serving")updateServing(dt);
     }
 
+    // Clear the previous frame and render the current screen from its state.
     ctx.clearRect(0,0,W,H);
     if(gameState==="menu")drawMainMenu(now);
     else if(gameState==="briefing")drawStageBriefing();
@@ -1365,6 +1474,7 @@
     else if(gameState==="serving")drawServing(now);
     else if(gameState==="ending")drawEnding(now);
 
+    // Draw a pause overlay on top of the current screen.
     if(paused){
       ctx.fillStyle="rgba(20,13,22,.72)";ctx.fillRect(0,0,W,H);
       roundedRect(440,290,400,140,20,"rgba(56,37,54,.96)","#f2a8bd",3);
@@ -1375,6 +1485,7 @@
   }
 
   // Initialize
+  // Load audio and start the browser animation loop.
   preloadClickSound();
   startMusic();
   requestAnimationFrame(frame);
