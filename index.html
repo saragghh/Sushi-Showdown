@@ -59,6 +59,7 @@
     ingredientsPerRoll: 6,
     cuttingTolerance: 78,
     perfectCutTolerance: 20,
+    cuttingGuideSpacing: 130,
     conveyorSpeed: 115,
     playerSpeed: 210,
     requiredCustomers: 3
@@ -240,14 +241,11 @@
     ctx.closePath(); ctx.fill(); ctx.restore();
   }
 
-  function progressBar(x,y,w,label,value,color,icon) {
+  function progressBar(x,y,w,label,value,color) {
     roundedRect(x,y,w,28,14,"rgba(33,24,33,.72)","rgba(216,211,223,.55)");
     const pw=(w-8)*smooth(value)/100;
     roundedRect(x+4,y+4,Math.max(0,pw),20,10,color,null);
-    ctx.save(); ctx.globalAlpha=.65; ctx.fillStyle="#fff";
-    ctx.fillRect(x+8,y+9,Math.max(0,pw*.62),2); ctx.restore();
-    text(icon||"",x-30,y+20,20,"center","middle","#e7b5ca");
-    text(label,x,y-8,17,"left","alphabetic","#fff");
+    text(label,x+w/2,y-8,17,"center","alphabetic","#fff");
   }
 
   function drawSushiRoll(cx,cy,scale=1,ingredientCount=4,vertical=false) {
@@ -360,7 +358,7 @@
   }
 
   function drawTopProgressHuman() {
-    progressBar(790,82,390,"Human","50","#f2a8bd","●");
+    progressBar(490,82,300,"Human","50","#f2a8bd");
   }
 
   // ==================== STATE TRANSITIONS ====================
@@ -379,20 +377,20 @@
     shop:{
       number:"STAGE 1 / 4",
       title:"Shop for Ingredients",
-      instructions:["Find and collect all six sushi ingredients from the shelves.","Only correct item clicks advance your progress; wrong clicks do not count.","Collect every required ingredient before the AI chef's timer runs out."],
+      instructions:["Find and collect all six sushi ingredients from the shelves.","Only correct item clicks advance your progress; wrong clicks do not count.","Collect the ingredients before the AI chef does."],
       controls:"Click or tap an ingredient to collect it."
     },
     assembly:{
       number:"STAGE 2 / 4",
       title:"Assemble the Sushi Roll",
-      instructions:["Answer math questions to add ingredients to one sushi roll.","Only correct answers advance your progress; wrong answers do not count.","Keep answering until you finish the roll or the AI chef wins the stage."],
+      instructions:["Answer math questions to assemble your sushi roll.","Only correct answers advance your progress; wrong answers do not count.","Assemble your sushi roll before the AI chef does."],
       controls:"Click or tap the correct answer. You may try as many questions as needed."
     },
     cutting:{
       number:"STAGE 3 / 4",
       title:"Slice the Sushi Roll",
-      instructions:["Watch the guide lines move toward the knife.","A perfect cut adds 3 progress; a good cut adds 1; a terrible cut removes 1.","Reach 12 progress before the AI chef to win this stage."],
-      controls:"Press SPACE when a guide line is near the knife."
+      instructions:["Use the guidelines to cut your sushi roll.","A perfect cut adds 3 progress; a good cut adds 1; a terrible cut removes 1.","Reach 12 progress before the AI chef to win this stage."],
+      controls:"Press SPACE when your knife is at the guideline."
     },
     serving:{
       number:"STAGE 4 / 4",
@@ -423,19 +421,24 @@
     if(!info)return;
     const backgroundName=briefingStage==="shop"?"stage1-bg":briefingStage==="assembly"?"stage2-bg":briefingStage==="cutting"?"stage3-bg":"stage4-bg";
     drawSceneBackground(backgroundName,"rgba(17,11,20,.62)");
-    roundedRect(190,80,900,555,24,"rgba(28,18,30,.94)","rgba(231,181,202,.88)",3);
-    text(info.number,640,127,18,"center","middle","#fff","AMORIA");
-    text(info.title,640,184,39,"center","middle","#fff","AMORIA");
-    let y=310;
-    for(const instruction of info.instructions){
-      ctx.beginPath();ctx.arc(275,y-3,6,0,Math.PI*2);ctx.fillStyle="#f2a8bd";ctx.fill();
-      text(instruction,305,y,19,"left","middle","#fff");
-      y+=58;
-    }
-    roundedRect(265,505,750,54,13,"rgba(74,49,71,.94)","rgba(216,211,223,.52)",1);
-    text(info.controls,640,532,18,"center","middle","#fff");
-    roundedRect(455,575,370,52,15,"#df8faa","#ffdce7",2);
-    text("READY — BEGIN STAGE",640,601,21,"center","middle","#fff","AMORIA");
+    roundedRect(190,55,900,610,24,"rgba(28,18,30,.94)","rgba(231,181,202,.88)",3);
+    text(info.number,640,98,18,"center","middle","#fff","AMORIA");
+    text(info.title,640,176,39,"center","middle","#fff","AMORIA");
+    const instructionTop=255;
+    const instructionBottom=405;
+    const instructionGap=info.instructions.length>1
+      ?(instructionBottom-instructionTop)/(info.instructions.length-1)
+      :0;
+    info.instructions.forEach((instruction,index)=>{
+      const y=instructionTop+index*instructionGap;
+      roundedRect(265,y-24,750,48,12,"rgba(74,49,71,.52)","rgba(216,211,223,.22)",1);
+      ctx.beginPath();ctx.arc(294,y,5,0,Math.PI*2);ctx.fillStyle="#f2a8bd";ctx.fill();
+      text(instruction,316,y,19,"left","middle","#fff");
+    });
+    roundedRect(265,453,750,54,13,"rgba(74,49,71,.94)","rgba(216,211,223,.52)",1);
+    text(info.controls,640,480,18,"center","middle","#fff");
+    roundedRect(455,555,370,56,15,"#df8faa","#ffdce7",2);
+    text("READY — BEGIN STAGE",640,583,21,"center","middle","#fff","AMORIA");
   }
 
   function startShopping() {
@@ -467,8 +470,8 @@
       knifePhase:0, feedback:"", feedbackKind:"",
       feedbackUntil:0, guidelines:[], nextGuidelineX:0, complete:false
     };
-    for(let i=0;i<12;i++)cutting.guidelines.push({x:720+i*105,used:false});
-    cutting.nextGuidelineX=720+12*105;
+    for(let i=0;i<12;i++)cutting.guidelines.push({x:720+i*CONFIG.cuttingGuideSpacing,used:false});
+    cutting.nextGuidelineX=720+12*CONFIG.cuttingGuideSpacing;
   }
 
   function startServing() {
@@ -549,11 +552,11 @@
   function drawMainMenu(t) {
     drawSceneBackground("stage3-bg","rgba(18,11,22,.24)");
     roundedRect(270,115,740,355,28,"rgba(27,16,30,.66)","rgba(242,168,189,.72)",2);
-    text("SUSHI SHOWDOWN",640,215,64,"center","middle","#fff","AMORIA");
-    text("Race the rival chef through four kitchen challenges.",640,285,23,"center","middle","#f7e9ef");
-    text("Speed and accuracy decide who keeps the job.",640,322,21,"center","middle","#d8d3df");
+    text("SUSHI SHOWDOWN",640,250,64,"center","middle","#fff","AMORIA");
+    text("Race the rival chef through four kitchen challenges.",640,320,23,"center","middle","#f7e9ef");
+    text("Speed and accuracy decide who keeps the job.",640,357,21,"center","middle","#d8d3df");
 
-    const bx=450, by=475, bw=380, bh=90;
+    const bx=450, by=510, bw=380, bh=90;
     const hover=mouse.x>=bx&&mouse.x<=bx+bw&&mouse.y>=by&&mouse.y<=by+bh;
     ctx.shadowBlur=hover?38:22; ctx.shadowColor="#f2a8bd";
     roundedRect(bx,by,bw,bh,22,hover?"#ffb1c8":"#e58fae","#ffd9e6",3);
@@ -567,7 +570,7 @@
     const names=[...requiredNames,"Tomato","Cheese","Strawberry","Bread"];
     const positions=shuffle(Array.from({length:10},(_,i)=>[
       320+(i%5)*170,
-      230+Math.floor(i/5)*170
+      265+Math.floor(i/5)*170
     ]));
     shop.items=shuffle(names).map((name,i)=>({
       name, x:positions[i][0], y:positions[i][1], collected:false,
@@ -605,8 +608,8 @@
     text("Shop for Ingredients",640,70,43,"center","middle","#fff","AMORIA");
     text("Collect the six sushi ingredients before the AI chef!",640,105,20,"center","middle","#d8d3df");
 
-    progressBar(485,135,300,"AI Chef",shopElapsedAI(),"#b9a0d3","◆");
-    progressBar(805,135,300,"You",shop.playerProgress/requiredNames.length*100,"#f2a8bd","●");
+    progressBar(320,170,300,"AI Chef",shopElapsedAI(),"#b9a0d3");
+    progressBar(660,170,300,"You",shop.playerProgress/requiredNames.length*100,"#f2a8bd");
 
     const seconds=Math.max(0,elapsedSince(stageStart));
     roundedRect(35,28,210,80,18,"rgba(56,37,54,.92)","#f2a8bd",2);
@@ -614,9 +617,9 @@
     text(seconds.toFixed(1)+" s",55,88,34,"left","middle","#fff");
 
     // shelves
-    roundedRect(250,175,820,330,20,"rgba(45,31,46,.86)","#b9a0d3",2);
+    roundedRect(250,210,820,330,20,"rgba(45,31,46,.86)","#b9a0d3",2);
     ctx.fillStyle="rgba(242,168,189,.12)";
-    ctx.fillRect(250,250,820,8); ctx.fillRect(250,420,820,8);
+    ctx.fillRect(250,285,820,8); ctx.fillRect(250,455,820,8);
     for(const item of shop.items){
       if(!item.collected){
         drawIngredientIcon(item,item.x,item.y-5);
@@ -625,10 +628,10 @@
     }
 
     // shopping list
-    roundedRect(15,175,220,430,18,"rgba(56,37,54,.92)","#d8d3df",2);
-    text("SHOPPING LIST",125,205,16,"center","middle","#fff");
+    roundedRect(15,210,220,430,18,"rgba(56,37,54,.92)","#d8d3df",2);
+    text("SHOPPING LIST",125,240,16,"center","middle","#fff");
     requiredNames.forEach((name,i)=>{
-      const y=250+i*52;
+      const y=285+i*52;
       const got=shop.collected.includes(name);
       ctx.beginPath(); ctx.arc(42,y,12,0,7);
       ctx.fillStyle=got?"#f2a8bd":"rgba(216,211,223,.12)";ctx.fill();
@@ -789,16 +792,14 @@
     text("Stage 2/4",640,35,17,"center","middle","#e7b5ca");
     text("Assemble the Sushi Roll",640,75,47,"center","middle","#fff","AMORIA");
     text("Get six correct answers to build the roll. Wrong answers do not add progress.",640,112,20,"center","middle","#d8d3df");
-    progressBar(485,145,300,"AI Chef",aiProgress(stageStart,CONFIG.aiAssemblyDuration),"#b9a0d3","◆");
-    progressBar(805,145,300,"You",assemblyHumanProgress(),"#f2a8bd","●");
+    progressBar(320,170,300,"AI Chef",aiProgress(stageStart,CONFIG.aiAssemblyDuration),"#b9a0d3");
+    progressBar(660,170,300,"You",assemblyHumanProgress(),"#f2a8bd");
 
     // checklist
-    roundedRect(30,175,230,420,18,"rgba(56,37,54,.82)","#d8d3df",2);
+    roundedRect(30,210,230,420,18,"rgba(56,37,54,.82)","#d8d3df",2);
     const labels=["Nori","Sushi rice","Salmon","Cucumber","Egg","Avocado"];
-    ctx.strokeStyle="#d8d3df";ctx.lineWidth=2;
-    ctx.beginPath();ctx.moveTo(62,220);ctx.lineTo(62,542);ctx.stroke();
     for(let i=0;i<labels.length;i++){
-      const y=225+i*62;
+      const y=260+i*62;
       ctx.beginPath();ctx.arc(82,y,15,0,7);
       ctx.fillStyle=(i<assembly.step)?"#f2a8bd":"rgba(216,211,223,.10)";
       ctx.fill();ctx.stroke();
@@ -810,11 +811,11 @@
     }
 
     // math card
-    roundedRect(300,175,760,230,24,"rgba(86,52,79,.82)","#d8d3df",3);
-    text(assembly.question,680,245,48,"center","middle","#fff","AMORIA");
+    roundedRect(300,210,760,230,24,"rgba(86,52,79,.82)","#d8d3df",3);
+    text(assembly.question,680,280,48,"center","middle","#fff","AMORIA");
     const bw=150,bh=58,gap=24,startX=680-(4*bw+3*gap)/2;
     assembly.choices.forEach((choice,i)=>{
-      const x=startX+i*(bw+gap), y=310;
+      const x=startX+i*(bw+gap), y=345;
       let fill="rgba(216,211,223,.13)",stroke="rgba(216,211,223,.55)";
       if(assembly.selected===i){
         const correct=choice===getAssemblyAnswer();
@@ -827,16 +828,16 @@
       text(String(choice),x+bw/2,y+bh/2+2,30,"center","middle","#fff");
     });
     if(assembly.feedback&&performance.now()<assembly.feedbackUntil){
-      text(assembly.feedback,680,430,32,"center","middle",assembly.feedbackKind==="correct"?"#ffdce7":"#ff9eb2","AMORIA");
+      text(assembly.feedback,680,465,32,"center","middle",assembly.feedbackKind==="correct"?"#ffdce7":"#ff9eb2","AMORIA");
     }
 
     // mat and partially assembled roll
-    roundedRect(300,465,760,210,16,"rgba(120,78,67,.72)","#e5a08a",2);
+    roundedRect(300,500,760,210,16,"rgba(120,78,67,.72)","#e5a08a",2);
     ctx.fillStyle="#cf755f";
-    for(let x=325;x<1035;x+=42){ctx.fillRect(x,500,30,150);}
+    for(let x=325;x<1035;x+=42){ctx.fillRect(x,535,30,150);}
     ctx.strokeStyle="rgba(80,42,48,.35)";
-    for(let x=325;x<1035;x+=42){ctx.beginPath();ctx.moveTo(x,500);ctx.lineTo(x,650);ctx.stroke();}
-    drawAssemblyRoll(680,575);
+    for(let x=325;x<1035;x+=42){ctx.beginPath();ctx.moveTo(x,535);ctx.lineTo(x,685);ctx.stroke();}
+    drawAssemblyRoll(680,610);
     if(stageCompleteMessage&&gameState==="assembly"){
       roundedRect(430,300,420,100,24,"rgba(56,37,54,.96)","#f2a8bd",3);
       text(stageCompleteMessage,640,350,34,"center","middle","#fff","AMORIA");
@@ -883,7 +884,7 @@
 
   function handleAssemblyClick(mx,my) {
     if(!assembly.canAnswer)return;
-    const bw=150,bh=58,gap=24,startX=680-(4*bw+3*gap)/2,y=310;
+    const bw=150,bh=58,gap=24,startX=680-(4*bw+3*gap)/2,y=345;
     assembly.choices.forEach((choice,i)=>{
       const x=startX+i*(bw+gap);
       if(mx>x&&mx<x+bw&&my>y&&my<y+bh)answerAssembly(i);
@@ -905,8 +906,8 @@
     roundedRect(35,30,205,95,18,"rgba(56,37,54,.88)","#f2a8bd",2);
     text("ACCURACY",137,58,16,"center","middle","#d8d3df");
     text(acc.toFixed(0)+"%",137,98,42,"center","middle","#fff","AMORIA");
-    progressBar(485,145,300,"AI Chef",aiProgress(stageStart,CONFIG.aiCutDuration),"#b9a0d3","◆");
-    progressBar(805,145,300,`You • ${stats.cuttingScore}/12`,cuttingHumanProgress(),"#f2a8bd","●");
+    progressBar(320,170,300,"AI Chef",aiProgress(stageStart,CONFIG.aiCutDuration),"#b9a0d3");
+    progressBar(660,170,300,`You • ${stats.cuttingScore}/12`,cuttingHumanProgress(),"#f2a8bd");
 
     // conveyor
     roundedRect(-40,350,W+80,145,22,"#271b25","#d8d3df",3);
@@ -939,7 +940,7 @@
     text("SPACE",640,550,15,"center","middle","#fff");
 
     if(cutting.feedback&&performance.now()<cutting.feedbackUntil){
-      text(cutting.feedback,640,205,38,"center","middle",cutting.feedbackKind==="good"?"#ffdce7":"#ff9eb2","AMORIA");
+      text(cutting.feedback,640,620,30,"center","middle",cutting.feedbackKind==="good"?"#ffdce7":"#ff9eb2","AMORIA");
     }
     if(stageCompleteMessage&&gameState==="cutting"){
       roundedRect(430,300,420,100,24,"rgba(56,37,54,.96)","#f2a8bd",3);
@@ -967,7 +968,7 @@
     cutting.guidelines=cutting.guidelines.filter(g=>g.x>=-100);
     while(cutting.guidelines.length<12) {
       const last=cutting.guidelines[cutting.guidelines.length-1];
-      cutting.guidelines.push({x:last?last.x+105:W+105,used:false});
+      cutting.guidelines.push({x:last?last.x+CONFIG.cuttingGuideSpacing:W+CONFIG.cuttingGuideSpacing,used:false});
     }
   }
 
@@ -1049,6 +1050,47 @@
     }
   }
 
+  function drawPerson(x,y,scale,colors){
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(scale,scale);
+    ctx.lineCap="round";
+
+    ctx.fillStyle="rgba(20,13,22,.35)";
+    ctx.beginPath();ctx.ellipse(0,21,12,4,0,0,Math.PI*2);ctx.fill();
+
+    ctx.strokeStyle=colors.pants;
+    ctx.lineWidth=5;
+    ctx.beginPath();ctx.moveTo(-4,9);ctx.lineTo(-5,19);ctx.moveTo(4,9);ctx.lineTo(5,19);ctx.stroke();
+    ctx.strokeStyle=colors.shoes;
+    ctx.lineWidth=4;
+    ctx.beginPath();ctx.moveTo(-5,19);ctx.lineTo(-9,20);ctx.moveTo(5,19);ctx.lineTo(9,20);ctx.stroke();
+
+    ctx.fillStyle=colors.shirt;
+    ctx.beginPath();
+    ctx.moveTo(-8,-5);ctx.quadraticCurveTo(-11,-3,-10,5);ctx.lineTo(-7,11);
+    ctx.lineTo(7,11);ctx.lineTo(10,5);ctx.quadraticCurveTo(11,-3,8,-5);
+    ctx.quadraticCurveTo(0,-9,-8,-5);ctx.fill();
+    ctx.strokeStyle=colors.skin;
+    ctx.lineWidth=3.5;
+    ctx.beginPath();ctx.moveTo(-9,-3);ctx.lineTo(-12,5);ctx.lineTo(-11,9);
+    ctx.moveTo(9,-3);ctx.lineTo(12,5);ctx.lineTo(11,9);ctx.stroke();
+
+    ctx.fillStyle=colors.skin;
+    ctx.fillRect(-2,-9,4,4);
+    ctx.beginPath();ctx.ellipse(0,-15,7,8,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=colors.hair;
+    ctx.beginPath();ctx.arc(0,-17,7.5,Math.PI,Math.PI*2);ctx.lineTo(7,-14);
+    ctx.quadraticCurveTo(3,-18,0,-16);ctx.quadraticCurveTo(-4,-12,-7,-14);
+    ctx.closePath();ctx.fill();
+    ctx.fillStyle="#302029";
+    ctx.beginPath();ctx.arc(-2.5,-15,0.8,0,Math.PI*2);ctx.arc(2.5,-15,0.8,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle="#8a4858";
+    ctx.lineWidth=1;
+    ctx.beginPath();ctx.arc(0,-13,2.2,.2,Math.PI-.2);ctx.stroke();
+    ctx.restore();
+  }
+
   function drawServing(t) {
     drawSceneBackground("stage4-bg","rgba(20,13,22,.12)");
     text("Stage 4/4",640,35,17,"center","middle","#e7b5ca");
@@ -1059,27 +1101,22 @@
     roundedRect(35,30,205,80,18,"rgba(56,37,54,.88)","#f2a8bd",2);
     text("TIME",137,55,15,"center","middle","#d8d3df");
     text(seconds.toFixed(1)+" s",137,92,32,"center","middle","#fff");
-    progressBar(485,145,300,"AI Chef",aiProgress(stageStart,CONFIG.aiServeDuration),"#b9a0d3","◆");
-    progressBar(805,145,300,"You",serving.served/CONFIG.requiredCustomers*100,"#f2a8bd","●");
+    progressBar(320,170,300,"AI Chef",aiProgress(stageStart,CONFIG.aiServeDuration),"#b9a0d3");
+    progressBar(660,170,300,"You",serving.served/CONFIG.requiredCustomers*100,"#f2a8bd");
 
     // pedestrians
     for(const p of serving.pedestrians){
-      ctx.fillStyle="#b9a0d3";ctx.beginPath();ctx.arc(p.x,p.y,13,0,7);ctx.fill();
-      ctx.fillStyle="#d8d3df";ctx.fillRect(p.x-8,p.y+10,16,24);
+      drawPerson(p.x,p.y+5,.9,{skin:"#d9a987",hair:"#453139",shirt:"#b9a0d3",pants:"#454052",shoes:"#29232e"});
     }
 
     // customers
     for(const c of serving.customers){
       if(!c.served){
         ctx.save();ctx.globalAlpha=.4+.25*Math.sin(t/180);
-        ctx.beginPath();ctx.arc(c.x,c.y,31,0,7);ctx.fillStyle=c.color;ctx.fill();ctx.restore();
-        ctx.beginPath();ctx.arc(c.x,c.y,18,0,7);ctx.fillStyle=c.color;ctx.fill();
-        ctx.fillStyle="#382536";ctx.beginPath();ctx.arc(c.x,c.y-5,8,0,7);ctx.fill();
-        ctx.strokeStyle="#fff";ctx.lineWidth=3;
-        ctx.beginPath();ctx.moveTo(c.x-20,c.y+26);ctx.lineTo(c.x,c.y+12);ctx.lineTo(c.x+20,c.y+26);ctx.stroke();
+        ctx.beginPath();ctx.arc(c.x,c.y,31,0,Math.PI*2);ctx.fillStyle=c.color;ctx.fill();ctx.restore();
+        drawPerson(c.x,c.y+3,1,{skin:"#e0ad8e",hair:c.color,shirt:"#f4e8df",pants:"#514453",shoes:"#302631"});
       }else{
-        ctx.fillStyle="#6f6170";ctx.beginPath();ctx.arc(c.x,c.y,16,0,7);ctx.fill();
-        ctx.fillStyle="#f2a8bd";ctx.beginPath();ctx.arc(c.x,c.y-3,7,0,7);ctx.fill();
+        drawPerson(c.x,c.y+3,1,{skin:"#987965",hair:"#625662",shirt:"#6f6170",pants:"#514b55",shoes:"#302631"});
       }
     }
 
@@ -1178,6 +1215,7 @@
     text(headline,640,111,46,"center","middle","#fff","AMORIA");
 
     roundedRect(130,175,1020,390,22,"rgba(35,23,37,.94)","#e7b5ca",2);
+    roundedRect(900,187,230,366,14,"rgba(242,168,189,.13)","rgba(242,168,189,.72)",2);
     text("STAGE",260,216,17,"center","middle","#fff");
     text("YOU",515,216,17,"center","middle","#fff");
     text("AI CHEF",770,216,17,"center","middle","#fff");
@@ -1228,7 +1266,7 @@
     mouse.y=(e.clientY-r.top)*H/r.height;
     mouse.down=true;
     if(gameState==="menu"){
-      if(mouse.x>=450&&mouse.x<=830&&mouse.y>=475&&mouse.y<=565){
+      if(mouse.x>=450&&mouse.x<=830&&mouse.y>=510&&mouse.y<=600){
         playClickSound();
         beginGame();
       }
@@ -1254,7 +1292,7 @@
     if(paused)return;
     const t=e.changedTouches[0],r=canvas.getBoundingClientRect();
     mouse.x=(t.clientX-r.left)*W/r.width;mouse.y=(t.clientY-r.top)*H/r.height;
-    if(gameState==="menu"&&mouse.x>=450&&mouse.x<=830&&mouse.y>=475&&mouse.y<=565){playClickSound();beginGame();}
+    if(gameState==="menu"&&mouse.x>=450&&mouse.x<=830&&mouse.y>=510&&mouse.y<=600){playClickSound();beginGame();}
     else if(gameState==="briefing"&&mouse.x>=455&&mouse.x<=825&&mouse.y>=575&&mouse.y<=627){playClickSound();startBriefedStage();}
     else if(gameState==="shop")handleShopClick(mouse.x,mouse.y);
     else if(gameState==="assembly")handleAssemblyClick(mouse.x,mouse.y);
